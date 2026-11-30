@@ -224,19 +224,14 @@ type ResumeContext = { search: SearchState; outputId: string };
 async function pasteAndContinue(content: string, context: ResumeContext) {
   const [major, minor] = (environment.raycastVersion ?? "").split(".").map(Number);
   if (major > 2 || (major === 2 && minor >= 10)) {
-    // Raycast 2.10 added this option after the pinned API types were published.
-    const paste: (
-      text: string,
-      options: { closeMainWindow: boolean },
-    ) => Promise<void> = Clipboard.paste;
-    await paste(content, { closeMainWindow: false });
+    await Clipboard.paste(content, { closeMainWindow: false });
     return;
   }
 
   await closeMainWindow({ popToRootType: PopToRootType.Suspended });
   await Clipboard.paste(content);
   await launchCommand({
-    name: environment.commandName,
+    name: environment.entryPointName ?? environment.commandName,
     type: LaunchType.UserInitiated,
     context: { resume: context },
   });
