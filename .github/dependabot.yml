@@ -1,6 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
+    open-pull-requests-limit: 20
     directory: /
     schedule:
       interval: weekly
@@ -10,6 +11,7 @@ updates:
     cooldown:
       default-days: 3
   - package-ecosystem: github-actions
+    open-pull-requests-limit: 20
     directory: /
     schedule:
       interval: weekly
