@@ -27,7 +27,8 @@
     "@types/node": "^24.19.2",
     "@vicinae/api": "^0.29.1",
     "eslint": "^10.12.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-native": "npm:typescript@7.0.2"
   },
   "scripts": {
     "assets": "node scripts/prepare-assets.mjs",
@@ -42,7 +43,7 @@
     "predev:vicinae": "npm run assets",
     "dev:vicinae": "vici develop",
     "lint": "eslint src scripts/*.mjs tests",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   }
 }
