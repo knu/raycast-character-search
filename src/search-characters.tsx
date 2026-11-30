@@ -1,4 +1,20 @@
-import { Action, ActionPanel, environment, Icon, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  closeMainWindow,
+  Color,
+  environment,
+  Icon,
+  type Keyboard,
+  launchCommand,
+  type LaunchProps,
+  LaunchType,
+  List,
+  PopToRootType,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -46,6 +62,46 @@ function entryId(entry: Entry) {
   return `${entry.kind}/${entry.name}/${formatCodePoints(entry)}`;
 }
 
+function formatUnicodeEscapes(entry: Entry): string {
+  return entry.codes
+    .map((code) => (code.length > 4 ? `\\u{${code}}` : `\\u${code}`))
+    .join("");
+}
+
+type OutputChoice = {
+  id: string;
+  label: string;
+  content: string;
+  key?: Keyboard.KeyEquivalent;
+};
+
+function outputChoices(entry: Entry, shortcodes: string[]): OutputChoice[] {
+  const codeNames = entry.kind === "nerd" ? [entry.name] : shortcodes;
+  return [
+    { id: "c", key: "c", label: "Character", content: entry.character },
+    { id: "n", key: "n", label: "Name", content: entry.name },
+    { id: "u", key: "u", label: "Code Point", content: formatCodePoints(entry) },
+    {
+      id: "x",
+      key: "x",
+      label: "Hexadecimal Code",
+      content: entry.codes.join(" "),
+    },
+    {
+      id: "j",
+      key: "j",
+      label: "Unicode Escape",
+      content: formatUnicodeEscapes(entry),
+    },
+    ...codeNames.map((content, index): OutputChoice => ({
+      id: index === 0 ? "g" : content,
+      key: index === 0 ? "g" : undefined,
+      label: content,
+      content,
+    })),
+  ];
+}
+
 function displayGlyph(character: string): string {
   if (/^[\p{C}\p{White_Space}]+$/u.test(character)) return "";
   return /^\p{M}/u.test(character) ? `◌${character}` : character;
@@ -59,11 +115,32 @@ function unicodeGlyphImage(glyph: string, badge = false): string | undefined {
     (character) => `&#${character.codePointAt(0)};`,
   ).join("");
   const fill = environment.theme === "light" ? "#202639" : "#f4f6ff";
+  // Noto Sans Symbols 2 was previously named Noto Sans Symbols2.
+  const symbolFonts =
+    "sans-serif, 'Apple Symbols', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'Monaspace Argon NF'";
   const content = badge
     ? `<rect x="5" y="26" width="102" height="60" rx="9" fill="none" stroke="${fill}" stroke-width="4"/><text x="56" y="56" dominant-baseline="central" text-anchor="middle" font-family="monospace" font-size="${Math.min(36, Math.floor(140 / glyph.length))}" font-weight="bold" fill="${fill}">${entities}</text>`
-    : `<text x="56" y="82" text-anchor="middle" font-family="sans-serif" font-size="78" fill="${fill}">${entities}</text>`;
+    : `<text x="56" y="82" text-anchor="middle" font-family="${symbolFonts}" font-size="78" fill="${fill}">${entities}</text>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112">${content}</svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+function DetailField({
+  title,
+  value,
+  selected,
+}: {
+  title: string;
+  value: string;
+  selected: boolean;
+}) {
+  return (
+    <List.Item.Detail.Metadata.Label
+      title={title}
+      text={selected ? { value, color: Color.Blue } : value}
+      icon={selected ? { source: Icon.Check, tintColor: Color.Blue } : undefined}
+    />
+  );
 }
 
 function CharacterDetail({
@@ -72,30 +149,54 @@ function CharacterDetail({
   codePoints,
   shortcodes,
   keywords,
+  output,
 }: {
   entry: Entry;
   preview: string | undefined;
   codePoints: string;
   shortcodes: string[];
   keywords: string[];
+  output: OutputChoice;
 }) {
-  const markdown =
-    preview &&
-    `![Glyph preview](${preview}?raycast-width=112&raycast-height=112)`;
+  // Vicinae decodes everything after the data URI's comma as image content.
+  const imageSource =
+    preview && !preview.startsWith("data:")
+      ? `${preview}?raycast-width=112&raycast-height=112`
+      : preview;
+  const markdown = imageSource && `![Glyph preview](${imageSource})`;
+  const codeNameSelected = output.id === "g" || shortcodes.includes(output.id);
   return (
     <List.Item.Detail
       markdown={markdown}
       metadata={
         <List.Item.Detail.Metadata>
-          <List.Item.Detail.Metadata.Label title="Name" text={entry.name} />
-          <List.Item.Detail.Metadata.Label
+          <DetailField
+            title="Name"
+            value={entry.name}
+            selected={
+              output.id === "n" || (entry.kind === "nerd" && codeNameSelected)
+            }
+          />
+          <DetailField
             title="Code Point"
-            text={codePoints}
+            value={codePoints}
+            selected={output.id === "u"}
+          />
+          <DetailField
+            title="Hexadecimal Code"
+            value={entry.codes.join(" ")}
+            selected={output.id === "x"}
+          />
+          <DetailField
+            title="Unicode Escape"
+            value={formatUnicodeEscapes(entry)}
+            selected={output.id === "j"}
           />
           {shortcodes.length > 0 && (
-            <List.Item.Detail.Metadata.Label
+            <DetailField
               title="GitHub"
-              text={shortcodes.join(", ")}
+              value={shortcodes.join(", ")}
+              selected={codeNameSelected}
             />
           )}
           {keywords.length > 0 && (
@@ -118,17 +219,45 @@ type SearchState = {
   selectedId?: string;
 };
 
-export default function SearchCharacters() {
+type ResumeContext = { search: SearchState; outputId: string };
+
+async function pasteAndContinue(content: string, context: ResumeContext) {
+  const [major, minor] = (environment.raycastVersion ?? "").split(".").map(Number);
+  if (major > 2 || (major === 2 && minor >= 10)) {
+    // Raycast 2.10 added this option after the pinned API types were published.
+    const paste: (
+      text: string,
+      options: { closeMainWindow: boolean },
+    ) => Promise<void> = Clipboard.paste;
+    await paste(content, { closeMainWindow: false });
+    return;
+  }
+
+  await closeMainWindow({ popToRootType: PopToRootType.Suspended });
+  await Clipboard.paste(content);
+  await launchCommand({
+    name: environment.commandName,
+    type: LaunchType.UserInitiated,
+    context: { resume: context },
+  });
+}
+
+export default function SearchCharacters({
+  launchContext,
+}: LaunchProps<{ launchContext: { resume?: ResumeContext } }>) {
   const [catalog, setCatalog] =
     useState<Awaited<ReturnType<typeof loadCatalog>>>();
   const [failed, setFailed] = useState(false);
-  const [{ query, filter, firstPage, pageCount, selectedId }, setSearchState] =
-    useState<SearchState>({
+  const [outputId, setOutputId] = useState(launchContext?.resume?.outputId ?? "c");
+  const [searchState, setSearchState] = useState<SearchState>(
+    launchContext?.resume?.search ?? {
       query: "",
       filter: "all",
       firstPage: 0,
       pageCount: 1,
-    });
+    },
+  );
+  const { query, filter, firstPage, pageCount, selectedId } = searchState;
   useEffect(() => {
     let active = true;
     loadCatalog().then(
@@ -148,10 +277,11 @@ export default function SearchCharacters() {
     () => catalog?.search(query, filter),
     [catalog, query, filter],
   );
+  const groupCatalogs = filter === "all";
   const pages = useMemo(
     () =>
-      matches?.paginate(pageSize, filter === "all" ? pageSize / 2 : undefined),
-    [matches, filter],
+      matches?.paginate(pageSize, groupCatalogs ? pageSize / 2 : undefined),
+    [matches, groupCatalogs],
   );
   const total = matches?.total ?? 0;
   const nextPage = firstPage + pageCount;
@@ -170,6 +300,16 @@ export default function SearchCharacters() {
         pages.count > 1
           ? `${offset + 1}–${offset + entries.length} of ${total}`
           : undefined;
+      if (!groupCatalogs) {
+        return [
+          {
+            key: JSON.stringify([query, filter, page]),
+            title: range,
+            subtitle: undefined,
+            entries,
+          },
+        ];
+      }
       return [
         {
           key: "unicode",
@@ -177,7 +317,7 @@ export default function SearchCharacters() {
         },
         {
           key: "nerd",
-          title: filter === "all" ? "Nerd Fonts" : undefined,
+          title: "Nerd Fonts",
           entries: entries.filter((entry) => entry.kind === "nerd"),
         },
       ]
@@ -189,7 +329,7 @@ export default function SearchCharacters() {
           subtitle: section.title && index === 0 ? range : undefined,
         }));
     }).flat();
-  }, [filter, firstPage, pages, pageCount, query, total]);
+  }, [filter, firstPage, groupCatalogs, pages, pageCount, query, total]);
   const selectedEntry =
     sections
       .map((section) =>
@@ -297,10 +437,13 @@ export default function SearchCharacters() {
       {sections.map(({ key, title, subtitle, entries }) => (
         <List.Section key={key} title={title} subtitle={subtitle}>
           {entries.map((entry) => {
+            const isSelected = entry === selectedEntry;
             const codePoints = formatCodePoints(entry);
-            const [names, keywords] = (entry === selectedEntry &&
-              catalog?.emojiInfo(entry)) || [[], []];
+            const [names, keywords] =
+              (isSelected && catalog?.emojiInfo(entry)) || [[], []];
             const shortcodes = names.map((name) => `:${name}:`);
+            const choices = isSelected ? outputChoices(entry, shortcodes) : [];
+            const output = choices.find(({ id }) => id === outputId) ?? choices[0];
             const nerdPreview =
               catalog && entry.kind === "nerd"
                 ? previewFor(catalog.previewId, entry.codes[0])
@@ -320,60 +463,70 @@ export default function SearchCharacters() {
                 title={entry.name}
                 icon={preview}
                 detail={
-                  entry === selectedEntry && (
+                  output && (
                     <CharacterDetail
                       entry={entry}
                       preview={preview}
                       codePoints={codePoints}
                       shortcodes={shortcodes}
                       keywords={keywords}
+                      output={output}
                     />
                   )
                 }
                 actions={
-                  entry === selectedEntry && (
+                  output && (
                     <ActionPanel>
                       <ActionPanel.Section>
                         <Action.Paste
-                          title="Paste Character"
-                          content={entry.character}
+                          title={`Paste ${output.label}`}
+                          content={output.content}
                         />
                         <Action.CopyToClipboard
-                          title="Copy Character"
-                          content={entry.character}
+                          title={`Copy ${output.label}`}
+                          content={output.content}
+                          shortcut={{ modifiers: ["cmd"], key: "c" }}
+                        />
+                        <Action
+                          title={`Paste ${output.label} and Continue`}
+                          shortcut={{ modifiers: ["shift"], key: "enter" }}
+                          onAction={() =>
+                            pasteAndContinue(output.content, {
+                              search: {
+                                ...searchState,
+                                selectedId: entryId(entry),
+                              },
+                              outputId,
+                            })
+                          }
+                        />
+                        <Action
+                          title={`Copy ${output.label} and Continue`}
+                          // Keep this distinct from Vicinae's configurable Copy shortcut.
+                          // eslint-disable-next-line @raycast/prefer-common-shortcut
+                          shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                          onAction={async () => {
+                            await Clipboard.copy(output.content);
+                            await showToast({
+                              style: Toast.Style.Success,
+                              title: "Copied to Clipboard",
+                            });
+                          }}
                         />
                       </ActionPanel.Section>
-                      <ActionPanel.Section>
-                        <Action.Paste title="Paste Name" content={entry.name} />
-                        <Action.CopyToClipboard
-                          title="Copy Name"
-                          content={entry.name}
-                        />
-                        <Action.Paste
-                          title="Paste Code Point"
-                          content={codePoints}
-                        />
-                        <Action.CopyToClipboard
-                          title="Copy Code Point"
-                          content={codePoints}
-                        />
+                      <ActionPanel.Section title="Output Format">
+                        {choices.map(({ id, label, key }) => (
+                          <Action
+                            key={id}
+                            title={`Use ${label}`}
+                            icon={id === output.id ? Icon.Check : undefined}
+                            shortcut={
+                              key ? { modifiers: ["opt"], key } : undefined
+                            }
+                            onAction={() => setOutputId(id)}
+                          />
+                        ))}
                       </ActionPanel.Section>
-                      {shortcodes.length > 0 && (
-                        <ActionPanel.Section title="GitHub Shortcodes">
-                          {shortcodes.flatMap((shortcode) => [
-                            <Action.Paste
-                              key={`paste/${shortcode}`}
-                              title={`Paste ${shortcode}`}
-                              content={shortcode}
-                            />,
-                            <Action.CopyToClipboard
-                              key={`copy/${shortcode}`}
-                              title={`Copy ${shortcode}`}
-                              content={shortcode}
-                            />,
-                          ])}
-                        </ActionPanel.Section>
-                      )}
                       {(hasMore || firstPage > 0) && (
                         <ActionPanel.Section>
                           {hasMore && (
