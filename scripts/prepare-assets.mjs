@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readFile,
@@ -29,13 +30,19 @@ if (JSON.parse(gunzipSync(catalog).toString("utf8")).previewId !== previewId) {
 }
 const destination = new URL(`../assets/nerd/${previewId}`, import.meta.url);
 
-if (!existsSync(destination)) {
-  const scratch = new URL("../.tmp/", import.meta.url);
-  await mkdir(scratch, { recursive: true });
-  const staging = await mkdtemp(
-    fileURLToPath(new URL("nerd-previews-", scratch)),
+const scratch = new URL("../.tmp/", import.meta.url);
+await mkdir(scratch, { recursive: true });
+const staging = await mkdtemp(
+  fileURLToPath(new URL("extension-assets-", scratch)),
+);
+try {
+  const license = join(staging, "LICENSE");
+  await copyFile(new URL("../LICENSE", import.meta.url), license);
+  await rename(
+    license,
+    new URL("../assets/LICENSE-Character-Search.txt", import.meta.url),
   );
-  try {
+  if (!existsSync(destination)) {
     const previews = JSON.parse(gunzipSync(archive).toString("utf8"));
     const entries = Object.entries(previews);
     for (let start = 0; start < entries.length; start += 128) {
@@ -54,7 +61,7 @@ if (!existsSync(destination)) {
       // A concurrent build may have installed the same set of previews.
       if (error.code !== "ENOTEMPTY" && error.code !== "EEXIST") throw error;
     }
-  } finally {
-    await rm(staging, { recursive: true, force: true });
   }
+} finally {
+  await rm(staging, { recursive: true, force: true });
 }

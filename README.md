@@ -64,4 +64,10 @@ The links use mise's default data directory.  Adjust the target if you set `MISE
 
 ## License
 
-MIT.  See [LICENSE](LICENSE) and the [bundled data notices](assets).
+Character Search code is distributed under the [MIT License](LICENSE).
+Third-party assets retain their own terms.  Both launcher builds include the project license and third-party notices in `assets/`.
+
+| Asset | Terms and attribution |
+| --- | --- |
+| Nerd Fonts names and previews | [Nerd Fonts license](assets/LICENSE-Nerd-Fonts.txt) and [upstream icon notices](assets/NOTICE-Nerd-Fonts.txt) |
+| Unicode and emoji data | [Unicode](assets/LICENSE-Unicode.txt), [CLDR](assets/LICENSE-CLDR.txt), and [Gemoji](assets/LICENSE-Gemoji.txt) |

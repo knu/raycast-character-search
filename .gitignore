@@ -1,6 +1,7 @@
 node_modules/
 dist/
 assets/nerd/
+assets/LICENSE-Character-Search.txt
 raycast-env.d.ts
 vicinae-env.d.ts
 __pycache__/
