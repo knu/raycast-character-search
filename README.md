@@ -34,7 +34,7 @@ strip_components = 1
 bin_path = "."
 ```
 
-Keep the alias and tool table for each launcher you use.  For this private repository, supply a [mise GitHub token](https://mise.jdx.dev/dev-tools/github-tokens) with read access to the repository.  If your GitHub CLI is already authenticated with that access, replace `mise install ...` below with `MISE_GITHUB_TOKEN="$(gh auth token)" mise install ...`.
+Keep the alias and tool table for each launcher you use.
 
 ### Raycast
 
