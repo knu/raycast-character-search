@@ -1,25 +1,27 @@
 import { closeSync, openSync, readSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 
-type HanPage = Partial<Record<number, string>>;
+type PreviewPage = Partial<Record<number, string>>;
 
-export function createHanPathLookup(assetPath: string) {
-  const pages = new Map<number, HanPage>();
+export function createPreviewPathLookup(assetPath: string) {
+  const pages = new Map<number, PreviewPage>();
 
-  function readPage(page: number): HanPage {
+  function readPage(page: number): PreviewPage {
     const file = openSync(assetPath, "r");
     try {
       // Consecutive offsets delimit the compressed paths for one Unicode page.
       const offsets = Buffer.alloc(8);
       if (readSync(file, offsets, 0, offsets.length, page * 4) !== offsets.length)
-        throw new Error("Incomplete Han preview index");
+        throw new Error("Incomplete glyph preview index");
       const start = offsets.readUInt32LE(0);
       const length = offsets.readUInt32LE(4) - start;
       if (!length) return {};
       const data = Buffer.alloc(length);
       if (readSync(file, data, 0, length, start) !== length)
-        throw new Error("Incomplete Han preview page");
-      return JSON.parse(brotliDecompressSync(data).toString("ascii")) as HanPage;
+        throw new Error("Incomplete glyph preview page");
+      return JSON.parse(
+        brotliDecompressSync(data).toString("ascii"),
+      ) as PreviewPage;
     } finally {
       closeSync(file);
     }

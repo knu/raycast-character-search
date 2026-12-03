@@ -27,7 +27,7 @@ import {
   type Entry,
   type Filter,
 } from "./catalog.mjs";
-import { createHanPathLookup } from "./han-paths.mjs";
+import { createPreviewPathLookup } from "./preview-paths.mjs";
 
 const filters: [Filter, string][] = [
   ["all", "All Characters"],
@@ -39,8 +39,11 @@ const pageSize = 100;
 // Raycast V2 stopped requesting pages with 700 items already rendered.
 const maxPagesInList = 6;
 let catalogPromise: Promise<ReturnType<typeof createCatalog>> | undefined;
-const hanPathFor = createHanPathLookup(
+const hanPathFor = createPreviewPathLookup(
   join(environment.assetsPath, "han-paths.bin"),
+);
+const kanaSymbolPathFor = createPreviewPathLookup(
+  join(environment.assetsPath, "kana-symbol-paths.bin"),
 );
 
 function loadCatalog() {
@@ -170,8 +173,11 @@ function entryPreview(
     const preview = previewFor(catalog.previewId, entry.codes[0]);
     if (preview) return preview;
   }
-  if (/^CJK (?:UNIFIED|COMPATIBILITY) IDEOGRAPH-/.test(entry.name)) {
-    const path = hanPathFor(entry.character.codePointAt(0)!);
+  if (entry.kind === "unicode" && entry.codes.length === 1) {
+    const codePoint = entry.character.codePointAt(0)!;
+    const path = /^CJK (?:UNIFIED|COMPATIBILITY) IDEOGRAPH-/.test(entry.name)
+      ? hanPathFor(codePoint)
+      : kanaSymbolPathFor(codePoint);
     if (path) return svgPreview(`<path fill="${fill}" d="${path}"/>`, 224);
   }
   const control = catalog.controlPreview(entry);

@@ -62,6 +62,18 @@ ln -s "$HOME/.local/share/mise/installs/vicinae-character-search/latest" \
 
 The links use mise's default data directory.  Adjust the target if you set `MISE_DATA_DIR`.  Run `mise upgrade` with the launcher alias to update the installed extension.
 
+## Build and regenerate previews
+
+Run `npm ci`, then `npm run build` for Raycast or `npm run build:vicinae` for Vicinae.
+Both commands use the checked-in preview data and bundle the required license notices.
+
+To regenerate the SVG outline data, install [FontTools](https://fonttools.readthedocs.io/) for Python and the [Brotli command-line tool](https://github.com/google/brotli).
+
+- For Han previews, download [Jigmo-20250912.zip](https://kamichikoichi.github.io/jigmo/Jigmo-20250912.zip) and [u2b81e-g.svg](https://glyphwiki.org/glyph/u2b81e-g.svg).  Run `python3 scripts/update-han-paths.py Jigmo-20250912.zip u2b81e-g.svg` with the downloaded paths.
+- For kana and symbol previews, use the source URLs and filenames in [the generator](scripts/update-kana-symbol-paths.py).  Keep the listed paths relative to the download directory and run `python3 scripts/update-kana-symbol-paths.py <download-directory>`.
+
+The generators verify the pinned source checksums and write `assets/han-paths.bin` and `assets/kana-symbol-paths.bin`, respectively.
+
 ## License
 
 Character Search code is distributed under the [MIT License](LICENSE).
@@ -70,5 +82,6 @@ Third-party assets retain their own terms.  Both launcher builds include the pro
 | Asset | Terms and attribution |
 | --- | --- |
 | Han previews | [Jigmo (CC0 1.0) and GlyphWiki](assets/LICENSE-Jigmo.txt) |
+| Kana and symbol previews (SIL OFL 1.1) | [Noto Serif Hentaigana](assets/LICENSE-Noto-Serif-Hentaigana.txt) |
 | Nerd Fonts names and previews | [Nerd Fonts license](assets/LICENSE-Nerd-Fonts.txt) and [upstream icon notices](assets/NOTICE-Nerd-Fonts.txt) |
 | Unicode and emoji data | [Unicode](assets/LICENSE-Unicode.txt), [CLDR](assets/LICENSE-CLDR.txt), and [Gemoji](assets/LICENSE-Gemoji.txt) |

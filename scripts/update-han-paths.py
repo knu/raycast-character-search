@@ -2,14 +2,9 @@
 
 import argparse
 import gzip
-import hashlib
 import json
-import struct
-import subprocess
-from collections import defaultdict
 from io import BytesIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from zipfile import ZipFile
 
 from fontTools.misc.roundTools import otRound
@@ -17,79 +12,23 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.svgLib.path import SVGPath
 from fontTools.ttLib import TTFont
+from glyph_paths import code_range, font_paths, verified_bytes, write_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 # https://kamichikoichi.github.io/jigmo/Jigmo-20250912.zip
 JIGMO_SHA256 = "5744c7386d129475d87607ca66d043c8793c65448adeaedc921b6931890e5d0b"
 # https://glyphwiki.org/glyph/u2b81e-g.svg
 GLYPHWIKI_SHA256 = "b714209154be3d0f78d47d30478ed4e122bf40ed5f33d34a6c4060f0e803f7d0"
-PAGE_SIZE = 256
-PAGE_COUNT = 0x110000 // PAGE_SIZE
-
-
-def verified_bytes(path: Path, sha256: str) -> bytes:
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != sha256:
-        raise ValueError(f"Unexpected SHA-256 for {path.name}")
-    return data
 
 
 def han_code_points() -> set[int]:
     with gzip.open(ROOT / "assets/catalog.json.gz", "rt", encoding="utf-8") as file:
         catalog = json.load(file)
     codes = set()
-    for code_range, name in catalog["names"]:
+    for value, name in catalog["names"]:
         if name.startswith(("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-")):
-            first, _, last = code_range.partition("..")
-            codes.update(range(int(first, 16), int(last or first, 16) + 1))
+            codes.update(code_range(value))
     return codes
-
-
-def font_paths(font: TTFont, codes: set[int]) -> dict[int, str]:
-    glyphs = font.getGlyphSet()
-    cmap = font.getBestCmap()
-    scale = 176 / font["head"].unitsPerEm
-    metrics = font["OS/2"]
-    baseline = 112 + scale * (metrics.sTypoAscender + metrics.sTypoDescender) / 2
-    paths = {}
-    for code in codes & cmap.keys():
-        glyph = glyphs[cmap[code]]
-        pen = SVGPathPen(glyphs, ntos=lambda value: str(otRound(value)))
-        left = 112 - scale * glyph.width / 2
-        glyph.draw(TransformPen(pen, (scale, 0, 0, -scale, left, baseline)))
-        if path := pen.getCommands():
-            paths[code] = path
-    return paths
-
-
-def write_paths(destination: Path, paths: dict[int, str]) -> None:
-    pages: dict[int, dict[int, str]] = defaultdict(dict)
-    for code, path in sorted(paths.items()):
-        page, index = divmod(code, PAGE_SIZE)
-        pages[page][index] = path
-
-    # Each pair of offsets bounds one independently compressed 256-code-point page.
-    with NamedTemporaryFile(dir=destination.parent, delete_on_close=False) as file:
-        file.seek(4 * (PAGE_COUNT + 1))
-        offsets = []
-        for page in range(PAGE_COUNT):
-            offsets.append(file.tell())
-            if page in pages:
-                data = json.dumps(pages[page], separators=(",", ":")).encode("ascii")
-                compressed = subprocess.run(
-                    ["brotli", "--quality=9", "--stdout"],
-                    input=data,
-                    capture_output=True,
-                    check=True,
-                )
-                file.write(compressed.stdout)
-        offsets.append(file.tell())
-        file.seek(0)
-        file.write(struct.pack(f"<{len(offsets)}I", *offsets))
-        file.close()
-        staged = Path(file.name)
-        staged.chmod(0o644)
-        staged.replace(destination)
 
 
 def main(archive: Path, glyphwiki: Path) -> None:
