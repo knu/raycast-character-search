@@ -18,6 +18,10 @@ FONTS = (
         "notoserifhentaigana/NotoSerifHentaigana[wght].ttf",
         "94d31f3669977a8464d7f4c6597a2c0bacab636e70548e1a3184ffc7e0a5abf1",
     ),
+    (
+        "notomusic/NotoMusic-Regular.ttf",
+        "aeb2998c380f5807cda77e1d94e4ac596429cb74d4fffb8da279d4f3144c0eae",
+    ),
 )
 
 BLOCKS = {
