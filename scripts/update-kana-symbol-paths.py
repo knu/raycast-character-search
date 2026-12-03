@@ -26,6 +26,10 @@ FONTS = (
         "notosanssymbols2/NotoSansSymbols2-Regular.ttf",
         "7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21",
     ),
+    (
+        "notosanssymbols/NotoSansSymbols[wght].ttf",
+        "f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7",
+    ),
 )
 
 BLOCKS = {
