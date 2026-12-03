@@ -82,6 +82,6 @@ Third-party assets retain their own terms.  Both launcher builds include the pro
 | Asset | Terms and attribution |
 | --- | --- |
 | Han previews | [Jigmo (CC0 1.0) and GlyphWiki](assets/LICENSE-Jigmo.txt) |
-| Kana and symbol previews (SIL OFL 1.1) | [Noto Serif Hentaigana](assets/LICENSE-Noto-Serif-Hentaigana.txt), [Noto Music](assets/LICENSE-Noto-Music.txt) |
+| Kana and symbol previews (SIL OFL 1.1) | [Noto Serif Hentaigana](assets/LICENSE-Noto-Serif-Hentaigana.txt), [Noto Music](assets/LICENSE-Noto-Music.txt), [Noto Sans Symbols 2](assets/LICENSE-Noto-Sans-Symbols-2.txt) |
 | Nerd Fonts names and previews | [Nerd Fonts license](assets/LICENSE-Nerd-Fonts.txt) and [upstream icon notices](assets/NOTICE-Nerd-Fonts.txt) |
 | Unicode and emoji data | [Unicode](assets/LICENSE-Unicode.txt), [CLDR](assets/LICENSE-CLDR.txt), and [Gemoji](assets/LICENSE-Gemoji.txt) |

@@ -22,6 +22,10 @@ FONTS = (
         "notomusic/NotoMusic-Regular.ttf",
         "aeb2998c380f5807cda77e1d94e4ac596429cb74d4fffb8da279d4f3144c0eae",
     ),
+    (
+        "notosanssymbols2/NotoSansSymbols2-Regular.ttf",
+        "7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21",
+    ),
 )
 
 BLOCKS = {
