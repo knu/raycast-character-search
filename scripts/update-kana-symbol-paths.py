@@ -30,6 +30,10 @@ FONTS = (
         "notosanssymbols/NotoSansSymbols[wght].ttf",
         "f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7",
     ),
+    (
+        "unifont_upper-18.0.02.otf",
+        "3d2b61b5f5b30cd161932f5d0dd6c66a65bcb8e3a25d2430aebe21f2f875140d",
+    ),
 )
 
 BLOCKS = {

@@ -31,7 +31,7 @@ test("bundles kana and symbol outlines for offline previews", () => {
   for (let code = 0x1b000; code <= 0x1b0ff; code++) {
     assert.ok(pathFor(code)?.startsWith("M"), `U+${code.toString(16)}`);
   }
-  for (const code of [0x1b000, 0x1b001, 0x1d109, 0x1fa00, 0x1fb00, 0x2192]) {
+  for (const code of [0x1b000, 0x1b001, 0x1b123, 0x1d109, 0x1d250, 0x1fa00, 0x1fb00, 0x1cc00, 0x2192]) {
     assert.ok(pathFor(code)?.startsWith("M"), `U+${code.toString(16)}`);
   }
   for (const code of [0x41, 0x2800, 0x3000, 0x1f600]) {
