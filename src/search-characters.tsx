@@ -27,6 +27,7 @@ import {
   type Entry,
   type Filter,
 } from "./catalog.mjs";
+import { createHanPathLookup } from "./han-paths.mjs";
 
 const filters: [Filter, string][] = [
   ["all", "All Characters"],
@@ -38,6 +39,9 @@ const pageSize = 100;
 // Raycast V2 stopped requesting pages with 700 items already rendered.
 const maxPagesInList = 6;
 let catalogPromise: Promise<ReturnType<typeof createCatalog>> | undefined;
+const hanPathFor = createHanPathLookup(
+  join(environment.assetsPath, "han-paths.bin"),
+);
 
 function loadCatalog() {
   catalogPromise ??= readFile(join(environment.assetsPath, "catalog.json.gz"))
@@ -107,22 +111,77 @@ function displayGlyph(character: string): string {
   return /^\p{M}/u.test(character) ? `◌${character}` : character;
 }
 
-function unicodeGlyphImage(glyph: string, badge = false): string | undefined {
+// Some systems still use the older name "Noto Sans Symbols2".
+const symbolFonts = [
+  "system-ui",
+  "Apple Symbols",
+  "Noto Sans Symbols 2",
+  "Noto Sans Symbols2",
+  "Noto Sans Symbols",
+  "Segoe UI Symbol",
+  "Noto Sans Math",
+  "STIX Two Math",
+  "Hiragino Sans",
+  "Noto Sans CJK JP",
+  "Noto Sans JP",
+  "BabelStone Han",
+  "HanaMinA",
+  "HanaMinB",
+  "Arial Unicode MS",
+  "FreeSerif",
+  "GNU Unifont",
+  "Unifont",
+  "Unifont Upper",
+  "Monaspace Argon NF",
+  "sans-serif",
+].join(", ");
+
+const emojiFonts =
+  "Apple Color Emoji, Noto Color Emoji, Segoe UI Emoji, sans-serif";
+
+function svgPreview(content: string, viewBoxSize = 112): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}">${content}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+function unicodeGlyphImage(
+  glyph: string,
+  fill: string,
+  kind: "badge" | "emoji" | "symbol",
+): string | undefined {
   if (!glyph) return;
   // Keep glyphs out of list titles, which can stall rendering in Raycast V2.
   const entities = Array.from(
     glyph,
     (character) => `&#${character.codePointAt(0)};`,
   ).join("");
-  const fill = environment.theme === "light" ? "#202639" : "#f4f6ff";
-  // Noto Sans Symbols 2 was previously named Noto Sans Symbols2.
-  const symbolFonts =
-    "sans-serif, 'Apple Symbols', 'Noto Sans Symbols 2', 'Noto Sans Symbols2', 'Monaspace Argon NF'";
-  const content = badge
+  const content = kind === "badge"
     ? `<rect x="5" y="26" width="102" height="60" rx="9" fill="none" stroke="${fill}" stroke-width="4"/><text x="56" y="56" dominant-baseline="central" text-anchor="middle" font-family="monospace" font-size="${Math.min(36, Math.floor(140 / glyph.length))}" font-weight="bold" fill="${fill}">${entities}</text>`
-    : `<text x="56" y="82" text-anchor="middle" font-family="${symbolFonts}" font-size="78" fill="${fill}">${entities}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112">${content}</svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+    : `<text x="56" y="82" text-anchor="middle" font-family="${kind === "emoji" ? emojiFonts : symbolFonts}" font-size="78" fill="${fill}">${entities}</text>`;
+  return svgPreview(content);
+}
+
+function entryPreview(
+  catalog: ReturnType<typeof createCatalog>,
+  entry: Entry,
+  fill: string,
+): string | undefined {
+  if (entry.kind === "nerd") {
+    const preview = previewFor(catalog.previewId, entry.codes[0]);
+    if (preview) return preview;
+  }
+  if (/^CJK (?:UNIFIED|COMPATIBILITY) IDEOGRAPH-/.test(entry.name)) {
+    const path = hanPathFor(entry.character.codePointAt(0)!);
+    if (path) return svgPreview(`<path fill="${fill}" d="${path}"/>`, 224);
+  }
+  const control = catalog.controlPreview(entry);
+  return control && "label" in control
+    ? unicodeGlyphImage(control.label, fill, "badge")
+    : unicodeGlyphImage(
+        control?.symbol ?? displayGlyph(entry.character),
+        fill,
+        entry.kind === "emoji" ? "emoji" : "symbol",
+      );
 }
 
 function DetailField({
@@ -325,6 +384,17 @@ export default function SearchCharacters({
         }));
     }).flat();
   }, [filter, firstPage, groupCatalogs, pages, pageCount, query, total]);
+  const fill = environment.theme === "light" ? "#202639" : "#f4f6ff";
+  const previews = useMemo(() => {
+    const images = new Map<Entry, string | undefined>();
+    if (catalog) {
+      for (const { entries } of sections) {
+        for (const entry of entries)
+          images.set(entry, entryPreview(catalog, entry, fill));
+      }
+    }
+    return images;
+  }, [catalog, fill, sections]);
   const selectedEntry =
     sections
       .map((section) =>
@@ -439,18 +509,7 @@ export default function SearchCharacters({
             const shortcodes = names.map((name) => `:${name}:`);
             const choices = isSelected ? outputChoices(entry, shortcodes) : [];
             const output = choices.find(({ id }) => id === outputId) ?? choices[0];
-            const nerdPreview =
-              catalog && entry.kind === "nerd"
-                ? previewFor(catalog.previewId, entry.codes[0])
-                : undefined;
-            const control = catalog?.controlPreview(entry);
-            const preview =
-              nerdPreview ??
-              (control && "label" in control
-                ? unicodeGlyphImage(control.label, true)
-                : unicodeGlyphImage(
-                    control?.symbol ?? displayGlyph(entry.character),
-                  ));
+            const preview = previews.get(entry);
             return (
               <List.Item
                 key={entryId(entry)}
