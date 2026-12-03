@@ -34,6 +34,10 @@ FONTS = (
         "unifont_upper-18.0.02.otf",
         "3d2b61b5f5b30cd161932f5d0dd6c66a65bcb8e3a25d2430aebe21f2f875140d",
     ),
+    (
+        "unifont-18.0.02.otf",
+        "0ff8da810d395c4211187c4a2dcb5e0daf93a97e175ffc68f1a96d99d622a8e7",
+    ),
 )
 
 BLOCKS = {
