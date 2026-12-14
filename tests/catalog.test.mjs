@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { createCatalog, formatCodePoints } from "../src/catalog.mts";
+import { emojiSamples } from "../src/emoji-samples.mts";
 
 const data = JSON.parse(
   gunzipSync(
@@ -128,6 +129,29 @@ test("expands algorithmic Unicode names and rejects unassigned code points and s
   for (const query of ["U+0378", "U+D800", "U+110000"]) {
     assert.deepEqual(search(query), [], query);
   }
+});
+
+test("finds the Windows example when Unicode and CLDR names differ", () => {
+  const [entry] = search("U+1F604");
+  assert.equal(entry.name, "SMILING FACE WITH OPEN MOUTH AND SMILING EYES");
+  const windows = emojiSamples(entry, []).find(
+    (sample) => sample.platform === "Windows",
+  );
+  assert.ok(
+    windows.urls.some((url) =>
+      url.endsWith(
+        "/Grinning%20face%20with%20smiling%20eyes/Flat/grinning_face_with_smiling_eyes_flat.svg",
+      ),
+    ),
+  );
+});
+
+test("keeps Windows examples that still use the Unicode name", () => {
+  const [entry] = search("U+1F917");
+  const windows = emojiSamples(entry, []).find(
+    (sample) => sample.platform === "Windows",
+  );
+  assert.ok(windows.urls.some((url) => url.endsWith("/hugging_face_flat.svg")));
 });
 
 test("keeps compound emoji intact and makes their code-point output searchable", () => {

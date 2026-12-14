@@ -16,6 +16,7 @@ type Kind = Exclude<Filter, "all">;
 export type Entry = {
   character: string;
   name: string;
+  emojiName?: string;
   codes: string[];
   kind: Kind;
 };
@@ -259,7 +260,12 @@ export function createCatalog(data: CatalogData) {
       return makeEntry(...data.emoji[index - emojiOffset], "emoji");
     const code = hexOf(index);
     const name = unicodeName(code) ?? aliases.get(code)![0];
-    return makeEntry(code, name, emojiIndices.has(code) ? "emoji" : "unicode");
+    const emojiIndex = emojiIndices.get(code);
+    if (emojiIndex === undefined) return makeEntry(code, name, "unicode");
+    return {
+      ...makeEntry(code, name, "emoji"),
+      emojiName: data.emoji[emojiIndex][1],
+    };
   }
 
   function orderEmoji(matches: number[]) {

@@ -30,6 +30,16 @@ if (JSON.parse(gunzipSync(catalog).toString("utf8")).previewId !== previewId) {
 }
 const destination = new URL(`../assets/nerd/${previewId}`, import.meta.url);
 
+// Keep the ES module alongside the WebAssembly file it loads at runtime.
+const harfbuzz = new URL(import.meta.resolve("harfbuzzjs"));
+const renderer = new URL("../assets/harfbuzz/", import.meta.url);
+await mkdir(renderer, { recursive: true });
+for (const file of ["index.mjs", "harfbuzz.js", "harfbuzz.wasm"]) {
+  await copyFile(new URL(file, harfbuzz), new URL(file, renderer));
+}
+await copyFile(new URL("../LICENSE", harfbuzz), new URL("LICENSE", renderer));
+await writeFile(new URL("package.json", renderer), '{"type":"module"}\n');
+
 const scratch = new URL("../.tmp/", import.meta.url);
 await mkdir(scratch, { recursive: true });
 const staging = await mkdtemp(

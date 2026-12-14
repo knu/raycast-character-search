@@ -28,6 +28,7 @@ import {
   type Filter,
 } from "./catalog.mjs";
 import { createPreviewPathLookup } from "./preview-paths.mjs";
+import { CompareFonts } from "./compare-fonts";
 
 const filters: [Filter, string][] = [
   ["all", "All Characters"],
@@ -572,6 +573,14 @@ export default function SearchCharacters({
                               title: "Copied to Clipboard",
                             });
                           }}
+                        />
+                      </ActionPanel.Section>
+                      <ActionPanel.Section>
+                        <Action.Push
+                          title="Compare Fonts"
+                          icon={Icon.Text}
+                          shortcut={{ modifiers: ["cmd"], key: "t" }}
+                          target={<CompareFonts entry={entry} fill={fill} />}
                         />
                       </ActionPanel.Section>
                       <ActionPanel.Section title="Output Format">
