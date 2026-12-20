@@ -20,7 +20,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1",
+    "@raycast/api": "^2.18.0",
     "fontkit": "^3.0.0",
     "harfbuzzjs": "^1.6.4"
   },
