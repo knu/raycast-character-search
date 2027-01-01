@@ -230,12 +230,12 @@ export function inspectFont(data: Buffer, character: string, fill: string) {
   const faces = "fonts" in source ? source.fonts : [source];
   // Avenir Next labels several weights, including DemiBold, as "Regular".
   const face =
-    faces.find((candidate) => candidate.postscriptName.endsWith("-Regular")) ??
+    faces.find((candidate) => candidate.postscriptName?.endsWith("-Regular")) ??
     faces[0];
   const font = face.variationAxes.wght
     ? face.getVariation({ wght: 400 })
     : face;
-  const emoji = emojiFamilies.has(font.familyName);
+  const emoji = font.familyName !== null && emojiFamilies.has(font.familyName);
   const combined =
     emoji && Array.from(character).length > 1
       ? font.layout(character).glyphs
